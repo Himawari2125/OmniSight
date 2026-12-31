@@ -1,8 +1,11 @@
-﻿"use client";
+﻿
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Sidebar from "../../components/layout/Sidebar";
 import DashboardHeader from "../../components/layout/DashboardHeader";
+import PromptForm from "../../components/prompts/PromptForm";
+
 import {
   Search,
   MessageSquare,
@@ -11,6 +14,7 @@ import {
   X,
   AlertCircle,
   Loader2,
+  Plus,
 } from "lucide-react";
 
 type Prompt = {
@@ -25,7 +29,15 @@ type Prompt = {
 
 const API_URL = "http://127.0.0.1:8000/api/prompts/";
 
-const platforms = ["All Platforms", "ChatGPT", "Gemini", "Claude", "Perplexity"];
+const platforms = [
+  "All Platforms",
+  "ChatGPT",
+  "Gemini",
+  "Claude",
+  "Perplexity",
+  "Google AI",
+];
+
 const statuses = ["All Statuses", "High", "Medium", "Low"];
 
 export default function PromptsPage() {
@@ -34,8 +46,12 @@ export default function PromptsPage() {
   const [error, setError] = useState("");
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedPlatform, setSelectedPlatform] = useState("All Platforms");
-  const [selectedStatus, setSelectedStatus] = useState("All Statuses");
+  const [selectedPlatform, setSelectedPlatform] =
+    useState("All Platforms");
+  const [selectedStatus, setSelectedStatus] =
+    useState("All Statuses");
+
+  const [showAddForm, setShowAddForm] = useState(false);
 
   // Fetch prompt data from FastAPI
   useEffect(() => {
@@ -66,11 +82,40 @@ export default function PromptsPage() {
     fetchPrompts();
   }, []);
 
+  // Refresh prompt data after adding a prompt
+  async function refreshPrompts() {
+    try {
+      setError("");
+
+      const response = await fetch(API_URL);
+
+      if (!response.ok) {
+        throw new Error("Failed to refresh prompts.");
+      }
+
+      const data: Prompt[] = await response.json();
+
+      setPromptData(data);
+      setShowAddForm(false);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to refresh prompts."
+      );
+    }
+  }
+
+  // Search and filter prompts
   const filteredPrompts = useMemo(() => {
     return promptData.filter((item) => {
       const matchesSearch =
-        item.prompt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.category.toLowerCase().includes(searchQuery.toLowerCase());
+        item.prompt
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase()) ||
+        item.category
+          .toLowerCase()
+          .includes(searchQuery.toLowerCase());
 
       const matchesPlatform =
         selectedPlatform === "All Platforms" ||
@@ -82,8 +127,14 @@ export default function PromptsPage() {
 
       return matchesSearch && matchesPlatform && matchesStatus;
     });
-  }, [promptData, searchQuery, selectedPlatform, selectedStatus]);
+  }, [
+    promptData,
+    searchQuery,
+    selectedPlatform,
+    selectedStatus,
+  ]);
 
+  // Calculate analytics
   const totalMentions = promptData.reduce(
     (total, item) => total + item.mentions,
     0
@@ -91,8 +142,10 @@ export default function PromptsPage() {
 
   const averageVisibility =
     promptData.length > 0
-      ? promptData.reduce((total, item) => total + item.visibility, 0) /
-        promptData.length
+      ? promptData.reduce(
+          (total, item) => total + item.visibility,
+          0
+        ) / promptData.length
       : 0;
 
   const hasActiveFilters =
@@ -113,30 +166,81 @@ export default function PromptsPage() {
       <section className="min-w-0 flex-1 p-5 md:p-8">
         <DashboardHeader />
 
-        <div className="mb-8">
-          <h3 className="text-xl font-semibold">Prompt Analytics</h3>
-          <p className="mt-2 text-sm text-slate-400">
-            Explore how your brand performs across tracked AI search prompts.
-          </p>
+        {/* Page heading and Add Prompt button */}
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 className="text-xl font-semibold">
+              Prompt Analytics
+            </h3>
+
+            <p className="mt-2 text-sm text-slate-400">
+              Explore how your brand performs across tracked AI
+              search prompts.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              setShowAddForm((previous) => !previous)
+            }
+            aria-expanded={showAddForm}
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-500"
+          >
+            <Plus size={18} />
+            {showAddForm ? "Close Form" : "Add Prompt"}
+          </button>
         </div>
+
+        {/* Add Prompt form */}
+        {showAddForm && (
+          <div className="mb-6">
+            <PromptForm
+              onCreated={refreshPrompts}
+              onCancel={() => setShowAddForm(false)}
+            />
+          </div>
+        )}
 
         {/* Analytics cards */}
         <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
             <Search className="text-blue-400" size={22} />
-            <p className="mt-4 text-sm text-slate-400">Tracked prompts</p>
-            <p className="mt-2 text-3xl font-bold">{promptData.length}</p>
+
+            <p className="mt-4 text-sm text-slate-400">
+              Tracked prompts
+            </p>
+
+            <p className="mt-2 text-3xl font-bold">
+              {promptData.length}
+            </p>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <MessageSquare className="text-emerald-400" size={22} />
-            <p className="mt-4 text-sm text-slate-400">Sample mentions</p>
-            <p className="mt-2 text-3xl font-bold">{totalMentions}</p>
+            <MessageSquare
+              className="text-emerald-400"
+              size={22}
+            />
+
+            <p className="mt-4 text-sm text-slate-400">
+              Sample mentions
+            </p>
+
+            <p className="mt-2 text-3xl font-bold">
+              {totalMentions}
+            </p>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <TrendingUp className="text-violet-400" size={22} />
-            <p className="mt-4 text-sm text-slate-400">Average visibility</p>
+            <TrendingUp
+              className="text-violet-400"
+              size={22}
+            />
+
+            <p className="mt-4 text-sm text-slate-400">
+              Average visibility
+            </p>
+
             <p className="mt-2 text-3xl font-bold">
               {averageVisibility.toFixed(1)}%
             </p>
@@ -150,7 +254,10 @@ export default function PromptsPage() {
               <Target className="text-blue-400" />
 
               <div>
-                <h3 className="text-lg font-semibold">Tracked Prompts</h3>
+                <h3 className="text-lg font-semibold">
+                  Tracked Prompts
+                </h3>
+
                 <p className="mt-1 text-sm text-slate-400">
                   Illustrative prompt performance data.
                 </p>
@@ -165,10 +272,13 @@ export default function PromptsPage() {
                 size={17}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
               />
+
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
+                onChange={(event) =>
+                  setSearchQuery(event.target.value)
+                }
                 placeholder="Search prompts..."
                 aria-label="Search prompts"
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-10 pr-3 text-sm text-slate-200 outline-none transition placeholder:text-slate-500 focus:border-blue-500"
@@ -177,7 +287,9 @@ export default function PromptsPage() {
 
             <select
               value={selectedPlatform}
-              onChange={(event) => setSelectedPlatform(event.target.value)}
+              onChange={(event) =>
+                setSelectedPlatform(event.target.value)
+              }
               aria-label="Filter by AI platform"
               className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-blue-500"
             >
@@ -190,7 +302,9 @@ export default function PromptsPage() {
 
             <select
               value={selectedStatus}
-              onChange={(event) => setSelectedStatus(event.target.value)}
+              onChange={(event) =>
+                setSelectedStatus(event.target.value)
+              }
               aria-label="Filter by visibility status"
               className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-blue-500"
             >
@@ -235,11 +349,19 @@ export default function PromptsPage() {
           {/* Error state */}
           {!loading && error && (
             <div className="flex flex-col items-center justify-center p-12 text-center">
-              <AlertCircle className="mb-3 text-red-400" size={28} />
+              <AlertCircle
+                className="mb-3 text-red-400"
+                size={28}
+              />
+
               <p className="font-medium text-red-400">
                 Unable to load prompt data
               </p>
-              <p className="mt-2 text-sm text-slate-400">{error}</p>
+
+              <p className="mt-2 text-sm text-slate-400">
+                {error}
+              </p>
+
               <p className="mt-2 text-xs text-slate-500">
                 Check that the FastAPI backend is running.
               </p>
@@ -280,9 +402,13 @@ export default function PromptsPage() {
                           {item.platform}
                         </td>
 
-                        <td className="p-4">{item.mentions}</td>
+                        <td className="p-4">
+                          {item.mentions}
+                        </td>
 
-                        <td className="p-4">{item.visibility}%</td>
+                        <td className="p-4">
+                          {item.visibility}%
+                        </td>
 
                         <td className="p-4">
                           <span
@@ -309,9 +435,11 @@ export default function PromptsPage() {
                           className="mx-auto mb-3 text-slate-500"
                           size={25}
                         />
+
                         <p className="font-medium text-slate-300">
                           No prompts found
                         </p>
+
                         <p className="mt-1 text-xs">
                           Try changing your search or filters.
                         </p>
@@ -325,8 +453,9 @@ export default function PromptsPage() {
         </section>
 
         <p className="mt-6 text-xs text-slate-500">
-          Demo environment · Prompt analytics and AI platform assignments are
-          simulated sample data, not real platform measurements.
+          Demo environment · Prompt analytics and AI platform
+          assignments are simulated sample data, not real platform
+          measurements.
         </p>
       </section>
     </main>
