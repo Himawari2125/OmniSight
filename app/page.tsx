@@ -1,3 +1,6 @@
+﻿"use client";
+
+import { useEffect, useState } from "react";
 
 import Sidebar from "../components/layout/Sidebar";
 import DashboardHeader from "../components/layout/DashboardHeader";
@@ -10,11 +13,30 @@ import VisibilityChart from "../components/dashboard/VisibilityChart";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 
-import {
-  platforms,
-  competitors,
-  metrics,
-} from "../data/dashboard";
+interface Metric {
+  label: string;
+  value: string;
+  change: string;
+}
+
+interface Platform {
+  name: string;
+  mentions: number;
+  visibility: string;
+}
+
+interface Competitor {
+  name: string;
+  score: number;
+  color: string;
+}
+
+interface DashboardData {
+  metrics: Metric[];
+  platforms: Platform[];
+  competitors: Competitor[];
+  data_source: string;
+}
 
 const recentActivity = [
   {
@@ -48,6 +70,41 @@ const recentActivity = [
 ];
 
 export default function Home() {
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function fetchDashboard() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await fetch(
+          "http://127.0.0.1:8000/api/dashboard/"
+        );
+
+        if (!response.ok) {
+          throw new Error("Unable to load dashboard data.");
+        }
+
+        const data: DashboardData = await response.json();
+
+        setDashboard(data);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Something went wrong while loading dashboard data."
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchDashboard();
+  }, []);
+
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 md:flex">
       <Sidebar />
@@ -55,28 +112,65 @@ export default function Home() {
       <section className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
         <DashboardHeader />
 
-        {/* Dashboard Metrics */}
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {metrics.map((metric) => (
-            <MetricCard
-              key={metric.label}
-              label={metric.label}
-              value={metric.value}
-              change={metric.change}
-            />
-          ))}
-        </div>
+        {loading && (
+          <div className="mb-6 rounded-xl border border-blue-100 bg-blue-50 p-5">
+            <p className="text-sm font-medium text-blue-700">
+              Loading dashboard data from backend...
+            </p>
+          </div>
+        )}
 
-        {/* Visibility Trends */}
-        <div className="mb-6">
-          <VisibilityChart />
-        </div>
+        {error && (
+          <div
+            role="alert"
+            className="mb-6 rounded-xl border border-red-200 bg-red-50 p-5"
+          >
+            <p className="font-semibold text-red-700">
+              Dashboard connection failed
+            </p>
+            <p className="mt-1 text-sm text-red-600">{error}</p>
+            <p className="mt-2 text-xs text-red-500">
+              Make sure the FastAPI backend is running at
+              http://127.0.0.1:8000.
+            </p>
+          </div>
+        )}
 
-        {/* Analytics Sections */}
-        <div className="mb-6 grid gap-6 xl:grid-cols-2">
-          <PlatformCard platforms={platforms} />
-          <CompetitorCard competitors={competitors} />
-        </div>
+        {dashboard && (
+          <>
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <Badge variant="success">Backend Connected</Badge>
+              <Badge variant="info">
+                {dashboard.data_source === "simulated"
+                  ? "Simulated Data"
+                  : "Live Data"}
+              </Badge>
+            </div>
+
+            {/* Dashboard Metrics */}
+            <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {dashboard.metrics.map((metric) => (
+                <MetricCard
+                  key={metric.label}
+                  label={metric.label}
+                  value={metric.value}
+                  change={metric.change}
+                />
+              ))}
+            </div>
+
+            {/* Visibility Trends */}
+            <div className="mb-6">
+              <VisibilityChart />
+            </div>
+
+            {/* Analytics Sections */}
+            <div className="mb-6 grid gap-6 xl:grid-cols-2">
+              <PlatformCard platforms={dashboard.platforms} />
+              <CompetitorCard competitors={dashboard.competitors} />
+            </div>
+          </>
+        )}
 
         {/* Recent Activity */}
         <Card

@@ -1,11 +1,10 @@
-
-from fastapi import FastAPI
+﻿from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import Base, engine
 from app.models import Brand
 from app.routers.brands import router as brands_router
-
+from app.routers.dashboard import router as dashboard_router
 
 app = FastAPI(
     title="OmniSight API",
@@ -13,8 +12,6 @@ app = FastAPI(
     version="1.0.0",
 )
 
-
-# Allow the Next.js frontend to communicate with FastAPI.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -26,12 +23,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
-# Register API routes.
 app.include_router(brands_router)
+app.include_router(dashboard_router)
 
-
-# Create database tables.
 Base.metadata.create_all(bind=engine)
 
 
