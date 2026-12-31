@@ -1,10 +1,13 @@
-﻿from fastapi import APIRouter
+﻿
+from fastapi import APIRouter
 
 from app.schemas.dashboard import (
     DashboardResponse,
     MetricResponse,
     PlatformResponse,
     CompetitorResponse,
+    TrendResponse,
+    ActivityResponse,
 )
 
 router = APIRouter(
@@ -85,6 +88,41 @@ def get_dashboard():
                 name="Competitor C",
                 score=29,
                 color="bg-orange-500",
+            ),
+        ],
+        trends=[
+            TrendResponse(date="Dec 24", visibility=48),
+            TrendResponse(date="Dec 25", visibility=51),
+            TrendResponse(date="Dec 26", visibility=49),
+            TrendResponse(date="Dec 27", visibility=55),
+            TrendResponse(date="Dec 28", visibility=58),
+            TrendResponse(date="Dec 29", visibility=61),
+            TrendResponse(date="Dec 30", visibility=64),
+        ],
+        recent_activity=[
+            ActivityResponse(
+                platform="ChatGPT",
+                prompt="Best software solutions for small businesses",
+                status="High Visibility",
+                time="Today",
+            ),
+            ActivityResponse(
+                platform="Gemini",
+                prompt="Top brands in digital marketing",
+                status="Medium Visibility",
+                time="Today",
+            ),
+            ActivityResponse(
+                platform="Claude",
+                prompt="Best productivity tools in 2026",
+                status="Low Visibility",
+                time="Yesterday",
+            ),
+            ActivityResponse(
+                platform="Perplexity",
+                prompt="Recommended business analytics platforms",
+                status="High Visibility",
+                time="Yesterday",
             ),
         ],
         data_source="simulated",

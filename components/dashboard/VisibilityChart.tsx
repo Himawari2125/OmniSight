@@ -1,7 +1,6 @@
 
 "use client";
 
-import { useState } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -14,76 +13,28 @@ import {
 
 import Card from "@/components/ui/Card";
 
-const chartData = {
-  "7D": [
-    { month: "Mon", visibility: 55 },
-    { month: "Tue", visibility: 58 },
-    { month: "Wed", visibility: 54 },
-    { month: "Thu", visibility: 61 },
-    { month: "Fri", visibility: 59 },
-    { month: "Sat", visibility: 63 },
-    { month: "Sun", visibility: 64 },
-  ],
-  "30D": [
-    { month: "Week 1", visibility: 48 },
-    { month: "Week 2", visibility: 53 },
-    { month: "Week 3", visibility: 59 },
-    { month: "Week 4", visibility: 64 },
-  ],
-  "3M": [
-    { month: "Oct", visibility: 44 },
-    { month: "Nov", visibility: 51 },
-    { month: "Dec", visibility: 64 },
-  ],
-  "6M": [
-    { month: "Jul", visibility: 32 },
-    { month: "Aug", visibility: 38 },
-    { month: "Sep", visibility: 35 },
-    { month: "Oct", visibility: 44 },
-    { month: "Nov", visibility: 51 },
-    { month: "Dec", visibility: 64 },
-  ],
-};
+interface Trend {
+  date: string;
+  visibility: number;
+}
 
-type DateRange = keyof typeof chartData;
+interface VisibilityChartProps {
+  data: Trend[];
+}
 
-export default function VisibilityChart() {
-  const [selectedRange, setSelectedRange] = useState<DateRange>("6M");
-
-  const visibilityData = chartData[selectedRange];
-
+export default function VisibilityChart({
+  data,
+}: VisibilityChartProps) {
   return (
     <Card
       title="Visibility Trends"
-      description="Illustrative AI brand visibility over time."
-      action={
-        <div
-          className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1"
-          aria-label="Chart date range"
-        >
-          {(["7D", "30D", "3M", "6M"] as DateRange[]).map((range) => (
-            <button
-              key={range}
-              type="button"
-              aria-pressed={selectedRange === range}
-              onClick={() => setSelectedRange(range)}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-200 ${
-                selectedRange === range
-                  ? "bg-white text-blue-600 shadow-sm"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              {range}
-            </button>
-          ))}
-        </div>
-      }
+      description="Illustrative AI brand visibility over the last 7 days."
       contentClassName="pt-3"
     >
       <div className="h-64 w-full sm:h-72">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
-            data={visibilityData}
+            data={data}
             margin={{ top: 10, right: 12, left: -20, bottom: 0 }}
           >
             <CartesianGrid
@@ -93,7 +44,7 @@ export default function VisibilityChart() {
             />
 
             <XAxis
-              dataKey="month"
+              dataKey="date"
               stroke="#94a3b8"
               tickLine={false}
               axisLine={false}

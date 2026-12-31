@@ -1,4 +1,5 @@
-﻿"use client";
+﻿
+"use client";
 
 import { useEffect, useState } from "react";
 
@@ -31,43 +32,39 @@ interface Competitor {
   color: string;
 }
 
+interface Trend {
+  date: string;
+  visibility: number;
+}
+
+interface Activity {
+  platform: string;
+  prompt: string;
+  status: string;
+  time: string;
+}
+
 interface DashboardData {
   metrics: Metric[];
   platforms: Platform[];
   competitors: Competitor[];
+  trends: Trend[];
+  recent_activity: Activity[];
   data_source: string;
 }
 
-const recentActivity = [
-  {
-    platform: "ChatGPT",
-    prompt: "Best software solutions for small businesses",
-    status: "High Visibility",
-    time: "Today",
-    variant: "success" as const,
-  },
-  {
-    platform: "Gemini",
-    prompt: "Top brands in digital marketing",
-    status: "Medium Visibility",
-    time: "Today",
-    variant: "warning" as const,
-  },
-  {
-    platform: "Claude",
-    prompt: "Best productivity tools in 2026",
-    status: "Low Visibility",
-    time: "Yesterday",
-    variant: "danger" as const,
-  },
-  {
-    platform: "Perplexity",
-    prompt: "Recommended business analytics platforms",
-    status: "High Visibility",
-    time: "Yesterday",
-    variant: "success" as const,
-  },
-];
+function getActivityVariant(
+  status: string
+): "success" | "warning" | "danger" {
+  switch (status) {
+    case "High Visibility":
+      return "success";
+    case "Medium Visibility":
+      return "warning";
+    default:
+      return "danger";
+  }
+}
 
 export default function Home() {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
@@ -159,9 +156,9 @@ export default function Home() {
               ))}
             </div>
 
-            {/* Visibility Trends */}
+            {/* Backend-connected Visibility Trends */}
             <div className="mb-6">
-              <VisibilityChart />
+              <VisibilityChart data={dashboard.trends} />
             </div>
 
             {/* Analytics Sections */}
@@ -169,46 +166,46 @@ export default function Home() {
               <PlatformCard platforms={dashboard.platforms} />
               <CompetitorCard competitors={dashboard.competitors} />
             </div>
+
+            {/* Backend-connected Recent Activity */}
+            <Card
+              title="Recent Activity"
+              description="Latest simulated brand visibility monitoring activity."
+              action={<Badge variant="info">Demo Activity</Badge>}
+            >
+              <div className="space-y-3">
+                {dashboard.recent_activity.map((activity) => (
+                  <div
+                    key={`${activity.platform}-${activity.prompt}`}
+                    className="flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 transition-colors hover:border-slate-200 hover:bg-white sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-slate-800">
+                          {activity.platform}
+                        </span>
+
+                        <span className="text-xs text-slate-400">
+                          · {activity.time}
+                        </span>
+                      </div>
+
+                      <p className="text-sm leading-5 text-slate-600">
+                        {activity.prompt}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0">
+                      <Badge variant={getActivityVariant(activity.status)}>
+                        {activity.status}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
           </>
         )}
-
-        {/* Recent Activity */}
-        <Card
-          title="Recent Activity"
-          description="Latest simulated brand visibility monitoring activity."
-          action={<Badge variant="info">Demo Activity</Badge>}
-        >
-          <div className="space-y-3">
-            {recentActivity.map((activity) => (
-              <div
-                key={`${activity.platform}-${activity.prompt}`}
-                className="flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 transition-colors hover:border-slate-200 hover:bg-white sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-800">
-                      {activity.platform}
-                    </span>
-
-                    <span className="text-xs text-slate-400">
-                      · {activity.time}
-                    </span>
-                  </div>
-
-                  <p className="text-sm leading-5 text-slate-600">
-                    {activity.prompt}
-                  </p>
-                </div>
-
-                <div className="shrink-0">
-                  <Badge variant={activity.variant}>
-                    {activity.status}
-                  </Badge>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
 
         {/* Footer */}
         <footer className="mt-8 border-t border-slate-200 pt-5 text-xs text-slate-400">
