@@ -1,7 +1,6 @@
+﻿"use client";
 
-"use client";
-
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Sidebar from "../../components/layout/Sidebar";
 import DashboardHeader from "../../components/layout/DashboardHeader";
 import {
@@ -10,66 +9,80 @@ import {
   TrendingUp,
   Target,
   X,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 
-const promptData = [
-  {
-    prompt: "Best project management tools for businesses",
-    category: "Product Discovery",
-    platform: "ChatGPT",
-    mentions: 42,
-    visibility: 72,
-    status: "High",
-  },
-  {
-    prompt: "Affordable software for small businesses",
-    category: "Comparison",
-    platform: "Gemini",
-    mentions: 35,
-    visibility: 58,
-    status: "Medium",
-  },
-  {
-    prompt: "Top productivity platforms in 2026",
-    category: "Recommendations",
-    platform: "Claude",
-    mentions: 28,
-    visibility: 46,
-    status: "Medium",
-  },
-  {
-    prompt: "Alternatives to popular business software",
-    category: "Competitor Research",
-    platform: "Perplexity",
-    mentions: 18,
-    visibility: 30,
-    status: "Low",
-  },
-];
+type Prompt = {
+  id: number;
+  prompt: string;
+  category: string;
+  platform: string;
+  mentions: number;
+  visibility: number;
+  status: "High" | "Medium" | "Low";
+};
+
+const API_URL = "http://127.0.0.1:8000/api/prompts/";
 
 const platforms = ["All Platforms", "ChatGPT", "Gemini", "Claude", "Perplexity"];
 const statuses = ["All Statuses", "High", "Medium", "Low"];
 
 export default function PromptsPage() {
+  const [promptData, setPromptData] = useState<Prompt[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPlatform, setSelectedPlatform] = useState("All Platforms");
   const [selectedStatus, setSelectedStatus] = useState("All Statuses");
 
-  const filteredPrompts = promptData.filter((item) => {
-    const matchesSearch =
-      item.prompt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.category.toLowerCase().includes(searchQuery.toLowerCase());
+  // Fetch prompt data from FastAPI
+  useEffect(() => {
+    const fetchPrompts = async () => {
+      try {
+        setLoading(true);
+        setError("");
 
-    const matchesPlatform =
-      selectedPlatform === "All Platforms" ||
-      item.platform === selectedPlatform;
+        const response = await fetch(API_URL);
 
-    const matchesStatus =
-      selectedStatus === "All Statuses" ||
-      item.status === selectedStatus;
+        if (!response.ok) {
+          throw new Error("Failed to load prompt data.");
+        }
 
-    return matchesSearch && matchesPlatform && matchesStatus;
-  });
+        const data: Prompt[] = await response.json();
+        setPromptData(data);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Something went wrong while loading prompts."
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPrompts();
+  }, []);
+
+  const filteredPrompts = useMemo(() => {
+    return promptData.filter((item) => {
+      const matchesSearch =
+        item.prompt.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.category.toLowerCase().includes(searchQuery.toLowerCase());
+
+      const matchesPlatform =
+        selectedPlatform === "All Platforms" ||
+        item.platform === selectedPlatform;
+
+      const matchesStatus =
+        selectedStatus === "All Statuses" ||
+        item.status === selectedStatus;
+
+      return matchesSearch && matchesPlatform && matchesStatus;
+    });
+  }, [promptData, searchQuery, selectedPlatform, selectedStatus]);
 
   const totalMentions = promptData.reduce(
     (total, item) => total + item.mentions,
@@ -77,8 +90,10 @@ export default function PromptsPage() {
   );
 
   const averageVisibility =
-    promptData.reduce((total, item) => total + item.visibility, 0) /
-    promptData.length;
+    promptData.length > 0
+      ? promptData.reduce((total, item) => total + item.visibility, 0) /
+        promptData.length
+      : 0;
 
   const hasActiveFilters =
     searchQuery !== "" ||
@@ -110,7 +125,7 @@ export default function PromptsPage() {
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
             <Search className="text-blue-400" size={22} />
             <p className="mt-4 text-sm text-slate-400">Tracked prompts</p>
-            <p className="mt-2 text-3xl font-bold">120</p>
+            <p className="mt-2 text-3xl font-bold">{promptData.length}</p>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
@@ -209,82 +224,109 @@ export default function PromptsPage() {
             )}
           </div>
 
+          {/* Loading state */}
+          {loading && (
+            <div className="flex items-center justify-center gap-3 p-12 text-slate-400">
+              <Loader2 className="animate-spin" size={22} />
+              Loading prompt data...
+            </div>
+          )}
+
+          {/* Error state */}
+          {!loading && error && (
+            <div className="flex flex-col items-center justify-center p-12 text-center">
+              <AlertCircle className="mb-3 text-red-400" size={28} />
+              <p className="font-medium text-red-400">
+                Unable to load prompt data
+              </p>
+              <p className="mt-2 text-sm text-slate-400">{error}</p>
+              <p className="mt-2 text-xs text-slate-500">
+                Check that the FastAPI backend is running.
+              </p>
+            </div>
+          )}
+
           {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-950 text-slate-400">
-                <tr>
-                  <th className="p-4 font-medium">Prompt</th>
-                  <th className="p-4 font-medium">Category</th>
-                  <th className="p-4 font-medium">AI Platform</th>
-                  <th className="p-4 font-medium">Mentions</th>
-                  <th className="p-4 font-medium">Visibility</th>
-                  <th className="p-4 font-medium">Status</th>
-                </tr>
-              </thead>
+          {!loading && !error && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-950 text-slate-400">
+                  <tr>
+                    <th className="p-4 font-medium">Prompt</th>
+                    <th className="p-4 font-medium">Category</th>
+                    <th className="p-4 font-medium">AI Platform</th>
+                    <th className="p-4 font-medium">Mentions</th>
+                    <th className="p-4 font-medium">Visibility</th>
+                    <th className="p-4 font-medium">Status</th>
+                  </tr>
+                </thead>
 
-              <tbody>
-                {filteredPrompts.length > 0 ? (
-                  filteredPrompts.map((item) => (
-                    <tr
-                      key={item.prompt}
-                      className="border-t border-slate-800 transition hover:bg-slate-800/40"
-                    >
-                      <td className="min-w-64 p-4 font-medium">
-                        {item.prompt}
-                      </td>
+                <tbody>
+                  {filteredPrompts.length > 0 ? (
+                    filteredPrompts.map((item) => (
+                      <tr
+                        key={item.id}
+                        className="border-t border-slate-800 transition hover:bg-slate-800/40"
+                      >
+                        <td className="min-w-64 p-4 font-medium">
+                          {item.prompt}
+                        </td>
 
-                      <td className="p-4 text-slate-400">
-                        {item.category}
-                      </td>
+                        <td className="p-4 text-slate-400">
+                          {item.category}
+                        </td>
 
-                      <td className="p-4 text-slate-300">
-                        {item.platform}
-                      </td>
+                        <td className="p-4 text-slate-300">
+                          {item.platform}
+                        </td>
 
-                      <td className="p-4">{item.mentions}</td>
+                        <td className="p-4">{item.mentions}</td>
 
-                      <td className="p-4">{item.visibility}%</td>
+                        <td className="p-4">{item.visibility}%</td>
 
-                      <td className="p-4">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-medium ${
-                            item.status === "High"
-                              ? "bg-emerald-500/10 text-emerald-400"
-                              : item.status === "Medium"
-                                ? "bg-amber-500/10 text-amber-400"
-                                : "bg-red-500/10 text-red-400"
-                          }`}
-                        >
-                          {item.status}
-                        </span>
+                        <td className="p-4">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-medium ${
+                              item.status === "High"
+                                ? "bg-emerald-500/10 text-emerald-400"
+                                : item.status === "Medium"
+                                  ? "bg-amber-500/10 text-amber-400"
+                                  : "bg-red-500/10 text-red-400"
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="p-10 text-center text-slate-400"
+                      >
+                        <Search
+                          className="mx-auto mb-3 text-slate-500"
+                          size={25}
+                        />
+                        <p className="font-medium text-slate-300">
+                          No prompts found
+                        </p>
+                        <p className="mt-1 text-xs">
+                          Try changing your search or filters.
+                        </p>
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td
-                      colSpan={6}
-                      className="p-10 text-center text-slate-400"
-                    >
-                      <Search className="mx-auto mb-3 text-slate-500" size={25} />
-                      <p className="font-medium text-slate-300">
-                        No prompts found
-                      </p>
-                      <p className="mt-1 text-xs">
-                        Try changing your search or filters.
-                      </p>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
         <p className="mt-6 text-xs text-slate-500">
-          Demo environment · Prompt analytics and AI platform assignments
-          are simulated sample data, not real platform measurements.
+          Demo environment · Prompt analytics and AI platform assignments are
+          simulated sample data, not real platform measurements.
         </p>
       </section>
     </main>
