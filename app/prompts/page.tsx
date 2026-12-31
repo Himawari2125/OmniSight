@@ -15,6 +15,8 @@ import {
   AlertCircle,
   Loader2,
   Plus,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 
 type Prompt = {
@@ -44,6 +46,7 @@ export default function PromptsPage() {
   const [promptData, setPromptData] = useState<Prompt[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPlatform, setSelectedPlatform] =
@@ -52,10 +55,10 @@ export default function PromptsPage() {
     useState("All Statuses");
 
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingPrompt, setEditingPrompt] = useState<Prompt | null>(null);
 
-  // Fetch prompt data from FastAPI
   useEffect(() => {
-    const fetchPrompts = async () => {
+    async function fetchPrompts() {
       try {
         setLoading(true);
         setError("");
@@ -77,12 +80,11 @@ export default function PromptsPage() {
       } finally {
         setLoading(false);
       }
-    };
+    }
 
     fetchPrompts();
   }, []);
 
-  // Refresh prompt data after adding a prompt
   async function refreshPrompts() {
     try {
       setError("");
@@ -97,6 +99,7 @@ export default function PromptsPage() {
 
       setPromptData(data);
       setShowAddForm(false);
+      setEditingPrompt(null);
     } catch (err) {
       setError(
         err instanceof Error
@@ -106,16 +109,49 @@ export default function PromptsPage() {
     }
   }
 
-  // Search and filter prompts
+  async function deletePrompt(item: Prompt) {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete this prompt?\n\n"${item.prompt}"\n\nThis action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(item.id);
+      setError("");
+
+      const response = await fetch(`${API_URL}${item.id}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(
+          result?.detail || "Failed to delete the prompt."
+        );
+      }
+
+      if (editingPrompt?.id === item.id) {
+        closeForm();
+      }
+
+      await refreshPrompts();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong while deleting the prompt."
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   const filteredPrompts = useMemo(() => {
     return promptData.filter((item) => {
       const matchesSearch =
-        item.prompt
-          .toLowerCase()
-          .includes(searchQuery.toLowerCase()) ||
-        item.category
-          .toLowerCase()
-          .includes(searchQuery.toLowerCase());
+        item.prompt.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.category.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesPlatform =
         selectedPlatform === "All Platforms" ||
@@ -134,7 +170,6 @@ export default function PromptsPage() {
     selectedStatus,
   ]);
 
-  // Calculate analytics
   const totalMentions = promptData.reduce(
     (total, item) => total + item.mentions,
     0
@@ -159,6 +194,21 @@ export default function PromptsPage() {
     setSelectedStatus("All Statuses");
   }
 
+  function openAddForm() {
+    setEditingPrompt(null);
+    setShowAddForm((previous) => !previous);
+  }
+
+  function openEditForm(item: Prompt) {
+    setShowAddForm(false);
+    setEditingPrompt(item);
+  }
+
+  function closeForm() {
+    setShowAddForm(false);
+    setEditingPrompt(null);
+  }
+
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 md:flex">
       <Sidebar />
@@ -166,7 +216,6 @@ export default function PromptsPage() {
       <section className="min-w-0 flex-1 p-5 md:p-8">
         <DashboardHeader />
 
-        {/* Page heading and Add Prompt button */}
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-xl font-semibold">
@@ -181,9 +230,7 @@ export default function PromptsPage() {
 
           <button
             type="button"
-            onClick={() =>
-              setShowAddForm((previous) => !previous)
-            }
+            onClick={openAddForm}
             aria-expanded={showAddForm}
             className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-500"
           >
@@ -192,62 +239,49 @@ export default function PromptsPage() {
           </button>
         </div>
 
-        {/* Add Prompt form */}
-        {showAddForm && (
+        {(showAddForm || editingPrompt) && (
           <div className="mb-6">
             <PromptForm
-              onCreated={refreshPrompts}
-              onCancel={() => setShowAddForm(false)}
+              key={editingPrompt?.id ?? "new-prompt"}
+              initialData={editingPrompt ?? undefined}
+              onSaved={refreshPrompts}
+              onCancel={closeForm}
             />
           </div>
         )}
 
-        {/* Analytics cards */}
         <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
             <Search className="text-blue-400" size={22} />
-
             <p className="mt-4 text-sm text-slate-400">
               Tracked prompts
             </p>
-
             <p className="mt-2 text-3xl font-bold">
               {promptData.length}
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <MessageSquare
-              className="text-emerald-400"
-              size={22}
-            />
-
+            <MessageSquare className="text-emerald-400" size={22} />
             <p className="mt-4 text-sm text-slate-400">
               Sample mentions
             </p>
-
             <p className="mt-2 text-3xl font-bold">
               {totalMentions}
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <TrendingUp
-              className="text-violet-400"
-              size={22}
-            />
-
+            <TrendingUp className="text-violet-400" size={22} />
             <p className="mt-4 text-sm text-slate-400">
               Average visibility
             </p>
-
             <p className="mt-2 text-3xl font-bold">
               {averageVisibility.toFixed(1)}%
             </p>
           </div>
         </div>
 
-        {/* Prompt table */}
         <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
           <div className="border-b border-slate-800 p-6">
             <div className="flex flex-wrap items-center gap-3">
@@ -257,7 +291,6 @@ export default function PromptsPage() {
                 <h3 className="text-lg font-semibold">
                   Tracked Prompts
                 </h3>
-
                 <p className="mt-1 text-sm text-slate-400">
                   Illustrative prompt performance data.
                 </p>
@@ -265,7 +298,6 @@ export default function PromptsPage() {
             </div>
           </div>
 
-          {/* Search and filters */}
           <div className="grid gap-3 border-b border-slate-800 p-4 md:grid-cols-3">
             <div className="relative">
               <Search
@@ -316,7 +348,6 @@ export default function PromptsPage() {
             </select>
           </div>
 
-          {/* Results information */}
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
             <p className="text-sm text-slate-400">
               Showing{" "}
@@ -338,7 +369,21 @@ export default function PromptsPage() {
             )}
           </div>
 
-          {/* Loading state */}
+          {!loading && error && (
+            <div className="flex flex-col items-center justify-center p-6 text-center">
+              <AlertCircle
+                className="mb-3 text-red-400"
+                size={28}
+              />
+              <p className="font-medium text-red-400">
+                Prompt operation failed
+              </p>
+              <p className="mt-2 text-sm text-slate-400">
+                {error}
+              </p>
+            </div>
+          )}
+
           {loading && (
             <div className="flex items-center justify-center gap-3 p-12 text-slate-400">
               <Loader2 className="animate-spin" size={22} />
@@ -346,30 +391,7 @@ export default function PromptsPage() {
             </div>
           )}
 
-          {/* Error state */}
-          {!loading && error && (
-            <div className="flex flex-col items-center justify-center p-12 text-center">
-              <AlertCircle
-                className="mb-3 text-red-400"
-                size={28}
-              />
-
-              <p className="font-medium text-red-400">
-                Unable to load prompt data
-              </p>
-
-              <p className="mt-2 text-sm text-slate-400">
-                {error}
-              </p>
-
-              <p className="mt-2 text-xs text-slate-500">
-                Check that the FastAPI backend is running.
-              </p>
-            </div>
-          )}
-
-          {/* Table */}
-          {!loading && !error && (
+          {!loading && (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-950 text-slate-400">
@@ -380,11 +402,12 @@ export default function PromptsPage() {
                     <th className="p-4 font-medium">Mentions</th>
                     <th className="p-4 font-medium">Visibility</th>
                     <th className="p-4 font-medium">Status</th>
+                    <th className="p-4 font-medium">Action</th>
                   </tr>
                 </thead>
 
                 <tbody>
-                  {filteredPrompts.length > 0 ? (
+                  {!error && filteredPrompts.length > 0 ? (
                     filteredPrompts.map((item) => (
                       <tr
                         key={item.id}
@@ -423,12 +446,47 @@ export default function PromptsPage() {
                             {item.status}
                           </span>
                         </td>
+
+                        <td className="p-4">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEditForm(item)}
+                              disabled={deletingId !== null}
+                              aria-label={`Edit prompt: ${item.prompt}`}
+                              className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-blue-400 transition hover:border-blue-500 hover:bg-blue-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <Pencil size={14} />
+                              Edit
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => deletePrompt(item)}
+                              disabled={deletingId !== null}
+                              aria-label={`Delete prompt: ${item.prompt}`}
+                              className="flex items-center gap-2 rounded-lg border border-red-900/70 px-3 py-2 text-xs font-medium text-red-400 transition hover:border-red-500 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {deletingId === item.id ? (
+                                <Loader2
+                                  size={14}
+                                  className="animate-spin"
+                                />
+                              ) : (
+                                <Trash2 size={14} />
+                              )}
+                              {deletingId === item.id
+                                ? "Deleting..."
+                                : "Delete"}
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
                       <td
-                        colSpan={6}
+                        colSpan={7}
                         className="p-10 text-center text-slate-400"
                       >
                         <Search
