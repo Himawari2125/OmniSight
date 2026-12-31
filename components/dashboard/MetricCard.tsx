@@ -1,3 +1,7 @@
+
+import Card from "@/components/ui/Card";
+import Badge from "@/components/ui/Badge";
+
 interface MetricCardProps {
   label: string;
   value: string;
@@ -10,16 +14,19 @@ export default function MetricCard({
   change,
 }: MetricCardProps) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-      <p className="text-sm text-slate-400">{label}</p>
+    <Card
+      title={label}
+      contentClassName="pt-4"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          {value}
+        </p>
 
-      <div className="mt-4 flex items-end justify-between gap-2">
-        <p className="text-3xl font-bold">{value}</p>
-
-        <span className="text-xs font-medium text-emerald-400">
+        <Badge variant="success">
           {change}
-        </span>
+        </Badge>
       </div>
-    </div>
+    </Card>
   );
 }

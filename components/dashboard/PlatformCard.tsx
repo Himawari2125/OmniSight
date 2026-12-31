@@ -1,3 +1,7 @@
+
+import Card from "@/components/ui/Card";
+import Badge from "@/components/ui/Badge";
+
 interface Platform {
   name: string;
   mentions: number;
@@ -12,43 +16,75 @@ export default function PlatformCard({
   platforms,
 }: PlatformCardProps) {
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
-      <div className="mb-6">
-        <h3 className="text-lg font-semibold">
-          AI Platform Overview
-        </h3>
-        <p className="mt-1 text-sm text-slate-400">
-          Brand visibility across monitored platforms.
-        </p>
-      </div>
+    <Card
+      title="AI Platform Overview"
+      description="Brand visibility across monitored platforms."
+    >
+      <div className="space-y-6">
+        {platforms.map((platform) => {
+          const score = Number.parseFloat(platform.visibility);
 
-      <div className="space-y-5">
-        {platforms.map((platform) => (
-          <div key={platform.name}>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium">
-                  {platform.name}
-                </p>
-                <p className="text-xs text-slate-500">
-                  {platform.mentions} sample mentions
-                </p>
+          const status =
+            score >= 50
+              ? "success"
+              : score >= 40
+                ? "warning"
+                : "danger";
+
+          const statusLabel =
+            score >= 50
+              ? "High"
+              : score >= 40
+                ? "Medium"
+                : "Low";
+
+          return (
+            <div key={platform.name}>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">
+                    {platform.name}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {platform.mentions} sample mentions
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-slate-900">
+                    {platform.visibility}
+                  </span>
+                  <Badge variant={status}>
+                    {statusLabel}
+                  </Badge>
+                </div>
               </div>
 
-              <span className="text-sm font-semibold">
-                {platform.visibility}
-              </span>
-            </div>
-
-            <div className="h-2 overflow-hidden rounded-full bg-slate-800">
               <div
-                className="h-full rounded-full bg-blue-500"
-                style={{ width: platform.visibility }}
-              />
+                className="h-2 overflow-hidden rounded-full bg-slate-100"
+                role="progressbar"
+                aria-label={`${platform.name} visibility`}
+                aria-valuenow={Math.min(100, Math.max(0, score))}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    score >= 50
+                      ? "bg-emerald-500"
+                      : score >= 40
+                        ? "bg-amber-500"
+                        : "bg-red-400"
+                  }`}
+                  style={{
+                    width: `${Math.min(100, Math.max(0, score))}%`,
+                  }}
+                />
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-    </section>
+    </Card>
   );
 }

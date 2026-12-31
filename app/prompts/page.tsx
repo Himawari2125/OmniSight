@@ -1,40 +1,96 @@
 
+"use client";
+
+import { useState } from "react";
 import Sidebar from "../../components/layout/Sidebar";
 import DashboardHeader from "../../components/layout/DashboardHeader";
-import { Search, MessageSquare, TrendingUp, Target } from "lucide-react";
+import {
+  Search,
+  MessageSquare,
+  TrendingUp,
+  Target,
+  X,
+} from "lucide-react";
 
 const promptData = [
   {
     prompt: "Best project management tools for businesses",
     category: "Product Discovery",
+    platform: "ChatGPT",
     mentions: 42,
-    visibility: "72%",
+    visibility: 72,
     status: "High",
   },
   {
     prompt: "Affordable software for small businesses",
     category: "Comparison",
+    platform: "Gemini",
     mentions: 35,
-    visibility: "58%",
+    visibility: 58,
     status: "Medium",
   },
   {
     prompt: "Top productivity platforms in 2026",
     category: "Recommendations",
+    platform: "Claude",
     mentions: 28,
-    visibility: "46%",
+    visibility: 46,
     status: "Medium",
   },
   {
     prompt: "Alternatives to popular business software",
     category: "Competitor Research",
+    platform: "Perplexity",
     mentions: 18,
-    visibility: "30%",
+    visibility: 30,
     status: "Low",
   },
 ];
 
+const platforms = ["All Platforms", "ChatGPT", "Gemini", "Claude", "Perplexity"];
+const statuses = ["All Statuses", "High", "Medium", "Low"];
+
 export default function PromptsPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedPlatform, setSelectedPlatform] = useState("All Platforms");
+  const [selectedStatus, setSelectedStatus] = useState("All Statuses");
+
+  const filteredPrompts = promptData.filter((item) => {
+    const matchesSearch =
+      item.prompt.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.category.toLowerCase().includes(searchQuery.toLowerCase());
+
+    const matchesPlatform =
+      selectedPlatform === "All Platforms" ||
+      item.platform === selectedPlatform;
+
+    const matchesStatus =
+      selectedStatus === "All Statuses" ||
+      item.status === selectedStatus;
+
+    return matchesSearch && matchesPlatform && matchesStatus;
+  });
+
+  const totalMentions = promptData.reduce(
+    (total, item) => total + item.mentions,
+    0
+  );
+
+  const averageVisibility =
+    promptData.reduce((total, item) => total + item.visibility, 0) /
+    promptData.length;
+
+  const hasActiveFilters =
+    searchQuery !== "" ||
+    selectedPlatform !== "All Platforms" ||
+    selectedStatus !== "All Statuses";
+
+  function clearFilters() {
+    setSearchQuery("");
+    setSelectedPlatform("All Platforms");
+    setSelectedStatus("All Statuses");
+  }
+
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 md:flex">
       <Sidebar />
@@ -49,6 +105,7 @@ export default function PromptsPage() {
           </p>
         </div>
 
+        {/* Analytics cards */}
         <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
             <Search className="text-blue-400" size={22} />
@@ -59,20 +116,24 @@ export default function PromptsPage() {
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
             <MessageSquare className="text-emerald-400" size={22} />
             <p className="mt-4 text-sm text-slate-400">Sample mentions</p>
-            <p className="mt-2 text-3xl font-bold">123</p>
+            <p className="mt-2 text-3xl font-bold">{totalMentions}</p>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
             <TrendingUp className="text-violet-400" size={22} />
             <p className="mt-4 text-sm text-slate-400">Average visibility</p>
-            <p className="mt-2 text-3xl font-bold">51.5%</p>
+            <p className="mt-2 text-3xl font-bold">
+              {averageVisibility.toFixed(1)}%
+            </p>
           </div>
         </div>
 
+        {/* Prompt table */}
         <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
           <div className="border-b border-slate-800 p-6">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Target className="text-blue-400" />
+
               <div>
                 <h3 className="text-lg font-semibold">Tracked Prompts</h3>
                 <p className="mt-1 text-sm text-slate-400">
@@ -82,12 +143,80 @@ export default function PromptsPage() {
             </div>
           </div>
 
+          {/* Search and filters */}
+          <div className="grid gap-3 border-b border-slate-800 p-4 md:grid-cols-3">
+            <div className="relative">
+              <Search
+                size={17}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search prompts..."
+                aria-label="Search prompts"
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-10 pr-3 text-sm text-slate-200 outline-none transition placeholder:text-slate-500 focus:border-blue-500"
+              />
+            </div>
+
+            <select
+              value={selectedPlatform}
+              onChange={(event) => setSelectedPlatform(event.target.value)}
+              aria-label="Filter by AI platform"
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-blue-500"
+            >
+              {platforms.map((platform) => (
+                <option key={platform} value={platform}>
+                  {platform}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedStatus}
+              onChange={(event) => setSelectedStatus(event.target.value)}
+              aria-label="Filter by visibility status"
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-blue-500"
+            >
+              {statuses.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Results information */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <p className="text-sm text-slate-400">
+              Showing{" "}
+              <span className="font-semibold text-slate-200">
+                {filteredPrompts.length}
+              </span>{" "}
+              of {promptData.length} sample prompts
+            </p>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="flex items-center gap-2 text-sm text-blue-400 transition hover:text-blue-300"
+              >
+                <X size={15} />
+                Clear filters
+              </button>
+            )}
+          </div>
+
+          {/* Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-950 text-slate-400">
                 <tr>
                   <th className="p-4 font-medium">Prompt</th>
                   <th className="p-4 font-medium">Category</th>
+                  <th className="p-4 font-medium">AI Platform</th>
                   <th className="p-4 font-medium">Mentions</th>
                   <th className="p-4 font-medium">Visibility</th>
                   <th className="p-4 font-medium">Status</th>
@@ -95,39 +224,67 @@ export default function PromptsPage() {
               </thead>
 
               <tbody>
-                {promptData.map((item) => (
-                  <tr
-                    key={item.prompt}
-                    className="border-t border-slate-800"
-                  >
-                    <td className="min-w-64 p-4 font-medium">
-                      {item.prompt}
-                    </td>
-                    <td className="p-4 text-slate-400">{item.category}</td>
-                    <td className="p-4">{item.mentions}</td>
-                    <td className="p-4">{item.visibility}</td>
-                    <td className="p-4">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${
-                          item.status === "High"
-                            ? "bg-emerald-500/10 text-emerald-400"
-                            : item.status === "Medium"
-                              ? "bg-amber-500/10 text-amber-400"
-                              : "bg-red-500/10 text-red-400"
-                        }`}
-                      >
-                        {item.status}
-                      </span>
+                {filteredPrompts.length > 0 ? (
+                  filteredPrompts.map((item) => (
+                    <tr
+                      key={item.prompt}
+                      className="border-t border-slate-800 transition hover:bg-slate-800/40"
+                    >
+                      <td className="min-w-64 p-4 font-medium">
+                        {item.prompt}
+                      </td>
+
+                      <td className="p-4 text-slate-400">
+                        {item.category}
+                      </td>
+
+                      <td className="p-4 text-slate-300">
+                        {item.platform}
+                      </td>
+
+                      <td className="p-4">{item.mentions}</td>
+
+                      <td className="p-4">{item.visibility}%</td>
+
+                      <td className="p-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-medium ${
+                            item.status === "High"
+                              ? "bg-emerald-500/10 text-emerald-400"
+                              : item.status === "Medium"
+                                ? "bg-amber-500/10 text-amber-400"
+                                : "bg-red-500/10 text-red-400"
+                          }`}
+                        >
+                          {item.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="p-10 text-center text-slate-400"
+                    >
+                      <Search className="mx-auto mb-3 text-slate-500" size={25} />
+                      <p className="font-medium text-slate-300">
+                        No prompts found
+                      </p>
+                      <p className="mt-1 text-xs">
+                        Try changing your search or filters.
+                      </p>
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
         </section>
 
         <p className="mt-6 text-xs text-slate-500">
-          Demo environment · Prompt analytics are simulated sample data.
+          Demo environment · Prompt analytics and AI platform assignments
+          are simulated sample data, not real platform measurements.
         </p>
       </section>
     </main>
