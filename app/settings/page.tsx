@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "../../components/layout/Sidebar";
 import DashboardHeader from "../../components/layout/DashboardHeader";
 import {
@@ -21,6 +21,15 @@ type WorkspaceSettings = {
   website: string;
 };
 
+type BrandResponse = {
+  id: number;
+  name: string;
+  website: string | null;
+  industry: string | null;
+};
+
+const API_URL = "http://127.0.0.1:8000/api/brands/";
+
 const initialSettings: WorkspaceSettings = {
   workspace: "OmniSight Demo",
   brand: "Your Brand",
@@ -29,52 +38,82 @@ const initialSettings: WorkspaceSettings = {
 
 const STORAGE_KEY = "omnisight-workspace-settings";
 
-function loadSettings(): WorkspaceSettings {
-  if (typeof window === "undefined") {
-    return initialSettings;
-  }
-
+function loadWorkspace(): string {
   try {
-    const storedSettings = localStorage.getItem(STORAGE_KEY);
-
-    if (storedSettings) {
-      const parsed: unknown = JSON.parse(storedSettings);
-
-      if (
-        typeof parsed === "object" &&
-        parsed !== null &&
-        "workspace" in parsed &&
-        "brand" in parsed &&
-        "website" in parsed &&
-        typeof parsed.workspace === "string" &&
-        typeof parsed.brand === "string" &&
-        typeof parsed.website === "string"
-      ) {
-        return {
-          workspace: parsed.workspace,
-          brand: parsed.brand,
-          website: parsed.website,
-        };
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (typeof parsed.workspace === "string") {
+        return parsed.workspace;
       }
     }
   } catch {
-    // Use default settings if stored data is invalid.
+    // Use the default workspace name.
   }
 
-  return initialSettings;
+  return initialSettings.workspace;
 }
 
 export default function SettingsPage() {
+  const [settings, setSettings] = useState<WorkspaceSettings>({
+    ...initialSettings,
+    workspace: initialSettings.workspace,
+  });
+
   const [savedSettings, setSavedSettings] =
-    useState<WorkspaceSettings>(loadSettings);
+    useState<WorkspaceSettings>(initialSettings);
 
-  const [settings, setSettings] =
-    useState<WorkspaceSettings>(() => ({ ...savedSettings }));
-
+  const [brandId, setBrandId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const hasChanges =
     JSON.stringify(settings) !== JSON.stringify(savedSettings);
+
+  useEffect(() => {
+    const workspace = loadWorkspace();
+
+    async function loadBrand() {
+      try {
+        const response = await fetch(API_URL);
+
+        if (!response.ok) {
+          throw new Error("Could not load brands.");
+        }
+
+        const brands: BrandResponse[] = await response.json();
+
+        if (brands.length > 0) {
+          const brand = brands[0];
+
+          const loadedSettings = {
+            workspace,
+            brand: brand.name,
+            website: brand.website ?? "",
+          };
+
+          setBrandId(brand.id);
+          setSettings(loadedSettings);
+          setSavedSettings(loadedSettings);
+        } else {
+          const defaultSettings = {
+            ...initialSettings,
+            workspace,
+          };
+
+          setSettings(defaultSettings);
+          setSavedSettings(defaultSettings);
+        }
+      } catch {
+        setMessage("Could not load brand details. Check that the backend is running.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadBrand();
+  }, []);
 
   function updateField(field: keyof WorkspaceSettings, value: string) {
     setSettings((current) => ({
@@ -85,18 +124,58 @@ export default function SettingsPage() {
     setMessage("");
   }
 
-  function saveChanges() {
+  async function saveChanges() {
     if (!settings.workspace.trim() || !settings.brand.trim()) {
       setMessage("Workspace name and brand name are required.");
       return;
     }
 
+    setSaving(true);
+    setMessage("");
+
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-      setSavedSettings({ ...settings });
-      setMessage("Your workspace settings have been saved successfully.");
+      const payload = {
+        name: settings.brand.trim(),
+        website: settings.website.trim() || null,
+        industry: "Technology",
+      };
+
+      const response = await fetch(
+        brandId === null ? API_URL : `${API_URL}${brandId}`,
+        {
+          method: brandId === null ? "POST" : "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Unable to save brand details.");
+      }
+
+      const savedBrand: BrandResponse = await response.json();
+
+      const updatedSettings = {
+        workspace: settings.workspace.trim(),
+        brand: savedBrand.name,
+        website: savedBrand.website ?? "",
+      };
+
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ workspace: updatedSettings.workspace })
+      );
+
+      setBrandId(savedBrand.id);
+      setSettings(updatedSettings);
+      setSavedSettings(updatedSettings);
+      setMessage("Workspace and brand settings saved successfully.");
     } catch {
-      setMessage("Unable to save settings. Please check browser storage.");
+      setMessage("Unable to save settings. Check that the backend is running.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -161,91 +240,99 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <div className="space-y-5">
-              <div>
-                <label htmlFor="workspace" className="mb-2 block text-sm text-slate-300">
-                  Workspace Name
-                </label>
-                <input
-                  id="workspace"
-                  type="text"
-                  value={settings.workspace}
-                  onChange={(event) => updateField("workspace", event.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="brand" className="mb-2 block text-sm text-slate-300">
-                  Brand Name
-                </label>
-                <input
-                  id="brand"
-                  type="text"
-                  value={settings.brand}
-                  onChange={(event) => updateField("brand", event.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-blue-500"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="website" className="mb-2 block text-sm text-slate-300">
-                  Website URL
-                </label>
-                <input
-                  id="website"
-                  type="url"
-                  value={settings.website}
-                  onChange={(event) => updateField("website", event.target.value)}
-                  placeholder="https://example.com"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-blue-500"
-                />
-              </div>
-
-              {message && (
-                <div
-                  role="status"
-                  className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
-                    message.includes("required") || message.includes("Unable")
-                      ? "border-red-500/30 bg-red-500/10 text-red-400"
-                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                  }`}
-                >
-                  <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
-                  {message}
-                </div>
-              )}
-
-              <div className="border-t border-slate-800 pt-5">
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={saveChanges}
-                    disabled={!hasChanges}
-                    className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Save size={17} />
-                    Save Changes
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={resetChanges}
-                    disabled={!hasChanges}
-                    className="flex items-center gap-2 rounded-lg border border-slate-700 px-5 py-3 text-sm text-slate-300 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <RotateCcw size={16} />
-                    Reset
-                  </button>
+            {loading ? (
+              <p className="py-8 text-sm text-slate-400">
+                Loading workspace settings...
+              </p>
+            ) : (
+              <div className="space-y-5">
+                <div>
+                  <label htmlFor="workspace" className="mb-2 block text-sm text-slate-300">
+                    Workspace Name
+                  </label>
+                  <input
+                    id="workspace"
+                    type="text"
+                    value={settings.workspace}
+                    onChange={(event) => updateField("workspace", event.target.value)}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-blue-500"
+                  />
                 </div>
 
-                <p className="mt-3 text-xs text-slate-500">
-                  {hasChanges
-                    ? "You have unsaved changes."
-                    : "Your settings are saved in this browser."}
-                </p>
+                <div>
+                  <label htmlFor="brand" className="mb-2 block text-sm text-slate-300">
+                    Brand Name
+                  </label>
+                  <input
+                    id="brand"
+                    type="text"
+                    value={settings.brand}
+                    onChange={(event) => updateField("brand", event.target.value)}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="website" className="mb-2 block text-sm text-slate-300">
+                    Website URL
+                  </label>
+                  <input
+                    id="website"
+                    type="url"
+                    value={settings.website}
+                    onChange={(event) => updateField("website", event.target.value)}
+                    placeholder="https://example.com"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                {message && (
+                  <div
+                    role="status"
+                    className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
+                      message.includes("Unable") ||
+                      message.includes("required") ||
+                      message.includes("Could not")
+                        ? "border-red-500/30 bg-red-500/10 text-red-400"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                    }`}
+                  >
+                    <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
+                    {message}
+                  </div>
+                )}
+
+                <div className="border-t border-slate-800 pt-5">
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={saveChanges}
+                      disabled={!hasChanges || saving}
+                      className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Save size={17} />
+                      {saving ? "Saving..." : "Save Changes"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={resetChanges}
+                      disabled={!hasChanges || saving}
+                      className="flex items-center gap-2 rounded-lg border border-slate-700 px-5 py-3 text-sm text-slate-300 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <RotateCcw size={16} />
+                      Reset
+                    </button>
+                  </div>
+
+                  <p className="mt-3 text-xs text-slate-500">
+                    {hasChanges
+                      ? "You have unsaved changes."
+                      : "Brand details are stored in the SQLite database."}
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
           </section>
         </div>
 
