@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Sidebar from "../../components/layout/Sidebar";
 import DashboardHeader from "../../components/layout/DashboardHeader";
 import {
@@ -14,6 +15,7 @@ import {
   Loader2,
   AlertCircle,
   RefreshCw,
+  ExternalLink,
 } from "lucide-react";
 
 type MonitoringResult = {
@@ -47,6 +49,8 @@ const competitors: Record<number, string> = {
 };
 
 export default function MonitoringPage() {
+  const router = useRouter();
+
   const [results, setResults] = useState<MonitoringResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -54,33 +58,51 @@ export default function MonitoringPage() {
   const [platformFilter, setPlatformFilter] = useState("all");
   const [brandFilter, setBrandFilter] = useState("all");
 
-  const fetchResults = async () => {
+  const fetchResults = useCallback(async (signal?: AbortSignal) => {
     try {
       setLoading(true);
       setError("");
 
-      const response = await fetch(API_URL);
+      const response = await fetch(API_URL, { signal });
 
       if (!response.ok) {
         throw new Error("Failed to load monitoring results.");
       }
 
       const data: MonitoringResult[] = await response.json();
-      setResults(data);
+
+      if (!signal?.aborted) {
+        setResults(data);
+      }
     } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        return;
+      }
+
       setError(
         err instanceof Error
           ? err.message
           : "Something went wrong while loading monitoring results."
       );
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchResults();
-  }, []);
+    const controller = new AbortController();
+
+    const timer = window.setTimeout(() => {
+      void fetchResults(controller.signal);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [fetchResults]);
 
   const totalMentions = results.reduce(
     (total, item) => total + item.mentions,
@@ -105,10 +127,12 @@ export default function MonitoringPage() {
       const brandName =
         competitors[item.competitor_id ?? 0] || "Unknown";
 
+      const query = searchQuery.toLowerCase();
+
       const matchesSearch =
-        platformName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        brandName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.prompt.toLowerCase().includes(searchQuery.toLowerCase());
+        platformName.toLowerCase().includes(query) ||
+        brandName.toLowerCase().includes(query) ||
+        item.prompt.toLowerCase().includes(query);
 
       const matchesPlatform =
         platformFilter === "all" ||
@@ -149,14 +173,16 @@ export default function MonitoringPage() {
           <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 p-5">
             <div className="flex items-center gap-3 text-red-400">
               <AlertCircle size={20} />
-              <p className="font-medium">Unable to load monitoring results</p>
+              <p className="font-medium">
+                Unable to load monitoring results
+              </p>
             </div>
 
             <p className="mt-2 text-sm text-red-300">{error}</p>
 
             <button
               type="button"
-              onClick={fetchResults}
+              onClick={() => void fetchResults()}
               className="mt-4 flex items-center gap-2 rounded-lg bg-red-500/10 px-4 py-2 text-sm text-red-300 hover:bg-red-500/20"
             >
               <RefreshCw size={15} />
@@ -216,7 +242,7 @@ export default function MonitoringPage() {
                 </h3>
 
                 <p className="mt-1 text-sm text-slate-400">
-                  Individual simulated monitoring records from the database.
+                  Select any record to view its complete monitoring details.
                 </p>
               </div>
 
@@ -299,6 +325,7 @@ export default function MonitoringPage() {
                       <th className="px-3 py-4">Visibility</th>
                       <th className="px-3 py-4">Position</th>
                       <th className="px-3 py-4">Source</th>
+                      <th className="px-3 py-4">Details</th>
                     </tr>
                   </thead>
 
@@ -306,7 +333,7 @@ export default function MonitoringPage() {
                     {filteredResults.map((item) => (
                       <tr
                         key={item.id}
-                        className="border-b border-slate-800/70 transition hover:bg-slate-800/40"
+                        className="border-b border-slate-800/70 transition hover:bg-slate-800/50"
                       >
                         <td className="px-3 py-4 font-medium">
                           {competitors[item.competitor_id ?? 0] || "Unknown"}
@@ -316,9 +343,7 @@ export default function MonitoringPage() {
                           {platforms[item.platform_id] || "Unknown"}
                         </td>
 
-                        <td className="px-3 py-4">
-                          {item.mentions}
-                        </td>
+                        <td className="px-3 py-4">{item.mentions}</td>
 
                         <td className="px-3 py-4">
                           <div className="flex items-center gap-2">
@@ -333,7 +358,6 @@ export default function MonitoringPage() {
                                 }}
                               />
                             </div>
-
                             <span>{item.visibility_score}%</span>
                           </div>
                         </td>
@@ -347,12 +371,24 @@ export default function MonitoringPage() {
                             {item.data_source}
                           </span>
                         </td>
+
+                        <td className="px-3 py-4">
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/monitoring/${item.id}`)}
+                            aria-label={`View monitoring record ${item.id}`}
+                            className="inline-flex items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs font-medium text-blue-400 transition hover:bg-blue-500/20"
+                          >
+                            View
+                            <ExternalLink size={13} />
+                          </button>
+                        </td>
                       </tr>
                     ))}
 
                     {filteredResults.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-3 py-10 text-center text-slate-500">
+                        <td colSpan={7} className="px-3 py-10 text-center text-slate-500">
                           No monitoring records found.
                         </td>
                       </tr>
