@@ -1,5 +1,7 @@
 
-from fastapi import APIRouter, Depends, HTTPException
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
@@ -37,6 +39,7 @@ def get_results_by_platform(
 @router.get("/analytics/platform/{platform_id}")
 def get_platform_analytics(
     platform_id: int,
+    days: int | None = Query(default=None, ge=1, le=3650),
     db: Session = Depends(get_db),
 ):
     platform = db.query(Platform).filter(
@@ -49,7 +52,7 @@ def get_platform_analytics(
             detail="Platform not found",
         )
 
-    results = (
+    query = (
         db.query(
             Competitor.id.label("competitor_id"),
             Competitor.name.label("competitor_name"),
@@ -63,6 +66,17 @@ def get_platform_analytics(
             MonitoringResult.competitor_id == Competitor.id,
         )
         .filter(MonitoringResult.platform_id == platform_id)
+    )
+
+    if days is not None:
+        cutoff = (
+            datetime.now(timezone.utc).replace(tzinfo=None)
+            - timedelta(days=days)
+        )
+        query = query.filter(MonitoringResult.checked_at >= cutoff)
+
+    results = (
+        query
         .group_by(Competitor.id, Competitor.name)
         .order_by(func.avg(MonitoringResult.visibility_score).desc())
         .all()
@@ -93,6 +107,7 @@ def get_platform_analytics(
         "platform_id": platform.id,
         "platform_name": platform.name,
         "data_source": "simulated",
+        "date_range_days": days,
         "total_records": total_records,
         "total_mentions": total_mentions,
         "average_visibility": round(average_visibility, 2),

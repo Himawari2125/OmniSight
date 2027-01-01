@@ -58,6 +58,7 @@ type PlatformAnalytics = {
   platform_id: number;
   platform_name: string;
   data_source: string;
+  date_range_days: number | null;
   total_records: number;
   total_mentions: number;
   average_visibility: number;
@@ -93,6 +94,7 @@ export default function MonitoringPage() {
   const [brandFilter, setBrandFilter] = useState("all");
 
   const [analyticsPlatform, setAnalyticsPlatform] = useState("1");
+  const [dateRange, setDateRange] = useState("7");
   const [analytics, setAnalytics] = useState<PlatformAnalytics | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [analyticsError, setAnalyticsError] = useState("");
@@ -131,13 +133,20 @@ export default function MonitoringPage() {
   }, []);
 
   const fetchAnalytics = useCallback(
-    async (platformId: string, signal?: AbortSignal) => {
+    async (
+      platformId: string,
+      range: string,
+      signal?: AbortSignal
+    ) => {
       try {
         setAnalyticsLoading(true);
         setAnalyticsError("");
 
+        const dateParameter =
+          range === "all" ? "" : `?days=${range}`;
+
         const response = await fetch(
-          `${API_URL}analytics/platform/${platformId}`,
+          `${API_URL}analytics/platform/${platformId}${dateParameter}`,
           { signal }
         );
 
@@ -189,14 +198,18 @@ export default function MonitoringPage() {
     const controller = new AbortController();
 
     const timer = window.setTimeout(() => {
-      void fetchAnalytics(analyticsPlatform, controller.signal);
+      void fetchAnalytics(
+        analyticsPlatform,
+        dateRange,
+        controller.signal
+      );
     }, 0);
 
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [analyticsPlatform, fetchAnalytics]);
+  }, [analyticsPlatform, dateRange, fetchAnalytics]);
 
   const totalMentions = results.reduce(
     (total, item) => total + item.mentions,
@@ -342,28 +355,51 @@ export default function MonitoringPage() {
                   </p>
                 </div>
 
-                <div className="w-full sm:w-64">
-                  <label
-                    htmlFor="analytics-platform"
-                    className="mb-2 block text-xs font-medium text-slate-400"
-                  >
-                    Select AI platform
-                  </label>
+                <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="analytics-platform"
+                      className="mb-2 block text-xs font-medium text-slate-400"
+                    >
+                      Select AI platform
+                    </label>
 
-                  <select
-                    id="analytics-platform"
-                    value={analyticsPlatform}
-                    onChange={(event) =>
-                      setAnalyticsPlatform(event.target.value)
-                    }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-blue-500"
-                  >
-                    {Object.entries(platforms).map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
+                    <select
+                      id="analytics-platform"
+                      value={analyticsPlatform}
+                      onChange={(event) =>
+                        setAnalyticsPlatform(event.target.value)
+                      }
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-blue-500"
+                    >
+                      {Object.entries(platforms).map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="analytics-date-range"
+                      className="mb-2 block text-xs font-medium text-slate-400"
+                    >
+                      Date range
+                    </label>
+
+                    <select
+                      id="analytics-date-range"
+                      value={dateRange}
+                      onChange={(event) => setDateRange(event.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-blue-500"
+                    >
+                      <option value="7">Last 7 days</option>
+                      <option value="30">Last 30 days</option>
+                      <option value="90">Last 90 days</option>
+                      <option value="all">All time</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -390,7 +426,7 @@ export default function MonitoringPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      void fetchAnalytics(analyticsPlatform)
+                      void fetchAnalytics(analyticsPlatform, dateRange)
                     }
                     className="mt-3 flex items-center gap-2 text-sm text-red-300 hover:text-red-200"
                   >
@@ -408,7 +444,10 @@ export default function MonitoringPage() {
                         {analytics.platform_name}
                       </h4>
                       <p className="mt-1 text-xs text-slate-500">
-                        Platform-specific simulated performance
+                        Platform-specific simulated performance ·{" "}
+                        {dateRange === "all"
+                          ? "All available time"
+                          : `Last ${dateRange} days`}
                       </p>
                     </div>
 
